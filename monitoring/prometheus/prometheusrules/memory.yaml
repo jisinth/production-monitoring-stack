@@ -1,0 +1,31 @@
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: memory
+  namespace: monitoring
+  labels:
+    release: monitoring-stack
+spec:
+  groups:
+    - name: memory.rules
+      rules:
+        - alert: HighNodeMemory
+          expr: instance:node_memory_utilisation:ratio > 0.9
+          for: 10m
+          labels:
+            severity: warning
+          annotations:
+            summary: "Node {{ $labels.instance }} memory utilisation is high"
+            description: "Memory utilisation on {{ $labels.instance }} has been above 90% for 10 minutes (current value: {{ $value | humanizePercentage }})."
+            runbook_url: "https://github.com/jisinth/production-monitoring-stack/blob/main/docs/troubleshooting.md#highnodecpu--highnodememory-firing-constantly"
+
+        - alert: ContainerOOMKilled
+          expr: |
+            kube_pod_container_status_last_terminated_reason{reason="OOMKilled"} == 1
+          for: 0m
+          labels:
+            severity: critical
+          annotations:
+            summary: "Container {{ $labels.namespace }}/{{ $labels.pod }}/{{ $labels.container }} was OOMKilled"
+            description: "Container was terminated due to an out-of-memory condition. Check memory limits vs. actual usage."
+            runbook_url: "https://github.com/jisinth/production-monitoring-stack/blob/main/docs/troubleshooting.md#prometheus"

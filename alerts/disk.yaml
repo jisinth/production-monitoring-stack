@@ -1,0 +1,26 @@
+groups:
+  - name: disk.rules
+    rules:
+      - alert: NodeDiskFillingUp
+        expr: |
+          node_filesystem_avail_bytes{fstype!="",mountpoint="/"}
+          / node_filesystem_size_bytes{fstype!="",mountpoint="/"} < 0.15
+        for: 15m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Filesystem on {{ $labels.instance }} is filling up"
+          description: "Available disk space on {{ $labels.instance }}:{{ $labels.mountpoint }} is below 15% (current: {{ $value | humanizePercentage }})."
+          runbook_url: "https://github.com/jisinth/production-monitoring-stack/blob/main/docs/alerts.md"
+
+      - alert: NodeDiskFull
+        expr: |
+          node_filesystem_avail_bytes{fstype!="",mountpoint="/"}
+          / node_filesystem_size_bytes{fstype!="",mountpoint="/"} < 0.05
+        for: 5m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Filesystem on {{ $labels.instance }} is nearly full"
+          description: "Available disk space on {{ $labels.instance }}:{{ $labels.mountpoint }} is below 5%. Node will start evicting pods imminently."
+          runbook_url: "https://github.com/jisinth/production-monitoring-stack/blob/main/docs/alerts.md"

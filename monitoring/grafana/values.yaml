@@ -1,0 +1,57 @@
+# Helm values for grafana/grafana.
+fullnameOverride: monitoring-stack-grafana
+
+adminUser: admin
+# adminPassword is intentionally not set here — pass via
+# `--set adminPassword=...` or a Secret referenced by `admin.existingSecret`
+# at install time. Never commit a real admin password to this repo.
+
+persistence:
+  enabled: true
+  size: 10Gi
+  storageClassName: standard
+
+resources:
+  requests:
+    cpu: 250m
+    memory: 256Mi
+  limits:
+    cpu: 500m
+    memory: 512Mi
+
+sidecar:
+  datasources:
+    enabled: true
+    label: grafana_datasource
+    labelValue: "1"
+    searchNamespace: monitoring
+  dashboards:
+    enabled: true
+    label: grafana_dashboard
+    labelValue: "1"
+    searchNamespace: monitoring
+    provider:
+      folder: ""
+      disableDelete: false
+      allowUiUpdates: false
+
+plugins: []
+# See plugins/plugins.yaml for the tracked list of optional plugins.
+
+grafana.ini:
+  server:
+    root_url: "%(protocol)s://%(domain)s:%(http_port)s/"
+  auth:
+    disable_login_form: false
+  users:
+    default_theme: dark
+  unified_alerting:
+    enabled: true
+  analytics:
+    reporting_enabled: false
+    check_for_updates: false
+
+serviceMonitor:
+  enabled: true
+  labels:
+    release: monitoring-stack

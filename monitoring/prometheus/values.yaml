@@ -1,0 +1,88 @@
+# Helm values for prometheus-community/kube-prometheus-stack
+# Consumed by helm/monitoring-stack as a subchart values override.
+
+fullnameOverride: monitoring-stack-kube-prom
+
+prometheus:
+  prometheusSpec:
+    retention: 15d
+    retentionSize: ""
+    replicas: 1
+    shards: 1
+
+    resources:
+      requests:
+        cpu: 500m
+        memory: 1Gi
+      limits:
+        cpu: "1"
+        memory: 2Gi
+
+    storageSpec:
+      volumeClaimTemplate:
+        spec:
+          storageClassName: standard
+          accessModes: ["ReadWriteOnce"]
+          resources:
+            requests:
+              storage: 50Gi
+
+    # Discover ServiceMonitors/PodMonitors/PrometheusRules across all
+    # namespaces rather than restricting to the release namespace, so
+    # application teams can ship their own without touching this repo.
+    serviceMonitorSelectorNilUsesHelmValues: false
+    podMonitorSelectorNilUsesHelmValues: false
+    ruleSelectorNilUsesHelmValues: false
+
+    externalLabels:
+      cluster: primary
+
+    remoteWrite: []
+    # Example central-Prometheus target for multi-cluster setups — see
+    # examples/remote-write-workload-cluster.yaml for the full config.
+    # - url: https://central-prometheus.example.com/api/v1/write
+
+alertmanager:
+  enabled: false
+  # Alertmanager is deployed via monitoring/alertmanager instead, so it can
+  # be configured/versioned independently of the Prometheus Operator chart.
+
+grafana:
+  enabled: false
+  # Grafana is deployed via monitoring/grafana instead.
+
+nodeExporter:
+  enabled: true
+
+kubeStateMetrics:
+  enabled: true
+
+kubeApiServer:
+  enabled: true
+
+kubeControllerManager:
+  enabled: false
+  # Most managed Kubernetes offerings (EKS/GKE/AKS) don't expose the
+  # controller-manager/scheduler metrics endpoints; enable only on
+  # self-managed clusters.
+
+kubeScheduler:
+  enabled: false
+
+kubeEtcd:
+  enabled: false
+  # Enable and point at your etcd metrics endpoint on self-managed clusters.
+
+defaultRules:
+  create: true
+  rules:
+    alertmanager: true
+    etcd: false
+    kubeApiserverAvailability: true
+    kubeApiserverError: true
+    kubernetesApps: true
+    kubernetesResources: true
+    kubernetesStorage: true
+    kubernetesSystem: true
+    node: true
+    prometheus: true

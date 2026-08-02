@@ -1,0 +1,33 @@
+groups:
+  - name: general.rules
+    interval: 30s
+    rules:
+      - record: instance:node_cpu_utilisation:rate5m
+        expr: |
+          1 - avg by (instance) (rate(node_cpu_seconds_total{mode="idle"}[5m]))
+
+      - record: instance:node_memory_utilisation:ratio
+        expr: |
+          1 - (
+            node_memory_MemAvailable_bytes
+            /
+            node_memory_MemTotal_bytes
+          )
+
+      - record: node_namespace_pod_container:container_cpu_usage_seconds_total:sum_rate
+        expr: |
+          sum by (namespace, pod, container) (
+            rate(container_cpu_usage_seconds_total{image!=""}[5m])
+          )
+
+      - record: node_namespace_pod_container:container_memory_working_set_bytes:sum
+        expr: |
+          sum by (namespace, pod, container) (
+            container_memory_working_set_bytes{image!=""}
+          )
+
+      - record: namespace:container_cpu_usage_seconds_total:sum_rate
+        expr: |
+          sum by (namespace) (
+            rate(container_cpu_usage_seconds_total{image!=""}[5m])
+          )

@@ -1,0 +1,77 @@
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: recording-rules
+  namespace: monitoring
+  labels:
+    release: monitoring-stack
+spec:
+  groups:
+    - name: general.rules
+      interval: 30s
+      rules:
+        - record: instance:node_cpu_utilisation:rate5m
+          expr: |
+            1 - avg by (instance) (rate(node_cpu_seconds_total{mode="idle"}[5m]))
+
+        - record: instance:node_memory_utilisation:ratio
+          expr: |
+            1 - (
+              node_memory_MemAvailable_bytes
+              /
+              node_memory_MemTotal_bytes
+            )
+
+        - record: node_namespace_pod_container:container_cpu_usage_seconds_total:sum_rate
+          expr: |
+            sum by (namespace, pod, container) (
+              rate(container_cpu_usage_seconds_total{image!=""}[5m])
+            )
+
+        - record: node_namespace_pod_container:container_memory_working_set_bytes:sum
+          expr: |
+            sum by (namespace, pod, container) (
+              container_memory_working_set_bytes{image!=""}
+            )
+
+        - record: namespace:container_cpu_usage_seconds_total:sum_rate
+          expr: |
+            sum by (namespace) (
+              rate(container_cpu_usage_seconds_total{image!=""}[5m])
+            )
+    - name: http.rules
+      interval: 30s
+      rules:
+        - record: job:http_requests:rate5m
+          expr: |
+            sum by (job, namespace) (rate(http_requests_total[5m]))
+
+        - record: job:http_request_errors:rate5m
+          expr: |
+            sum by (job, namespace) (rate(http_requests_total{status=~"5.."}[5m]))
+
+        - record: job:http_request_error_ratio:rate5m
+          expr: |
+            job:http_request_errors:rate5m
+            /
+            job:http_requests:rate5m
+
+        - record: job:http_request_duration_seconds:p99_5m
+          expr: |
+            histogram_quantile(
+              0.99,
+              sum by (job, namespace, le) (rate(http_request_duration_seconds_bucket[5m]))
+            )
+
+        - record: job:http_request_duration_seconds:p50_5m
+          expr: |
+            histogram_quantile(
+              0.50,
+              sum by (job, namespace, le) (rate(http_request_duration_seconds_bucket[5m]))
+            )
+
+        - record: job:ingress_nginx_requests:rate5m
+          expr: |
+            sum by (ingress, exported_namespace) (
+              rate(nginx_ingress_controller_requests[5m])
+            )

@@ -1,0 +1,32 @@
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: ssl
+  namespace: monitoring
+  labels:
+    release: monitoring-stack
+spec:
+  groups:
+    - name: ssl.rules
+      rules:
+        - alert: CertificateExpiringSoon
+          expr: |
+            certmanager_certificate_expiration_timestamp_seconds - time() < 14 * 86400
+          for: 1h
+          labels:
+            severity: warning
+          annotations:
+            summary: "Certificate {{ $labels.namespace }}/{{ $labels.name }} expires in under 14 days"
+            description: "TLS certificate {{ $labels.name }} will expire in {{ $value | humanizeDuration }}. Confirm cert-manager renewal is succeeding."
+            runbook_url: "https://github.com/jisinth/production-monitoring-stack/blob/main/docs/alerts.md"
+
+        - alert: CertificateExpired
+          expr: |
+            certmanager_certificate_expiration_timestamp_seconds - time() < 0
+          for: 5m
+          labels:
+            severity: critical
+          annotations:
+            summary: "Certificate {{ $labels.namespace }}/{{ $labels.name }} has expired"
+            description: "TLS certificate {{ $labels.name }} has already expired. Traffic relying on it will fail TLS handshake."
+            runbook_url: "https://github.com/jisinth/production-monitoring-stack/blob/main/docs/alerts.md"

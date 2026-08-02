@@ -1,0 +1,30 @@
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: kubernetes-critical
+  namespace: monitoring
+  labels:
+    release: monitoring-stack
+spec:
+  groups:
+    - name: kubernetes-critical.rules
+      rules:
+        - alert: NodeDown
+          expr: up{job="node-exporter"} == 0
+          for: 5m
+          labels:
+            severity: critical
+          annotations:
+            summary: "Node {{ $labels.instance }} is down"
+            description: "node-exporter on {{ $labels.instance }} has been unreachable for 5 minutes. The node itself may be down or NotReady."
+            runbook_url: "https://github.com/jisinth/production-monitoring-stack/blob/main/docs/troubleshooting.md"
+
+        - alert: KubeAPIServerDown
+          expr: absent(up{job="apiserver"} == 1)
+          for: 5m
+          labels:
+            severity: critical
+          annotations:
+            summary: "Kubernetes API server is unreachable"
+            description: "Prometheus has had no healthy apiserver target for 5 minutes. Cluster control plane may be degraded."
+            runbook_url: "https://github.com/jisinth/production-monitoring-stack/blob/main/docs/troubleshooting.md"

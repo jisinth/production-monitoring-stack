@@ -1,0 +1,45 @@
+# Helm values for grafana/tempo (single-binary/monolithic deployment mode).
+tempo:
+  reportingEnabled: false
+
+  retention: 168h # 7d
+
+  storage:
+    trace:
+      backend: local
+      # Swap for object storage in production, e.g.:
+      # backend: s3
+      # s3:
+      #   endpoint: s3.amazonaws.com
+      #   bucket: my-org-tempo-traces
+      #   region: us-east-1
+
+  metricsGenerator:
+    enabled: true
+    remoteWriteUrl: http://monitoring-stack-kube-prom-prometheus.monitoring.svc:9090/api/v1/write
+    processor:
+      serviceGraphs:
+        enabled: true
+      spanMetrics:
+        enabled: true
+
+  search:
+    enabled: true
+
+resources:
+  requests:
+    cpu: 250m
+    memory: 512Mi
+  limits:
+    cpu: 500m
+    memory: 1Gi
+
+persistence:
+  enabled: true
+  size: 20Gi
+  storageClassName: standard
+
+serviceMonitor:
+  enabled: true
+  labels:
+    release: monitoring-stack

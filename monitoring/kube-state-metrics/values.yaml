@@ -1,0 +1,51 @@
+# Helm values for prometheus-community/kube-state-metrics
+# (consumed as the kube-prometheus-stack sub-chart kubeStateMetrics.*, or
+# standalone).
+fullnameOverride: monitoring-stack-kube-state-metrics
+
+resources:
+  requests:
+    cpu: 100m
+    memory: 128Mi
+  limits:
+    cpu: 200m
+    memory: 256Mi
+
+metricLabelsAllowlist:
+  - "pods=[team,app.kubernetes.io/name]"
+  - "deployments=[team,app.kubernetes.io/name]"
+
+collectors:
+  - certificatesigningrequests
+  - configmaps
+  - cronjobs
+  - daemonsets
+  - deployments
+  - endpoints
+  - horizontalpodautoscalers
+  - ingresses
+  - jobs
+  - limitranges
+  - namespaces
+  - nodes
+  - persistentvolumeclaims
+  - persistentvolumes
+  - pods
+  - replicasets
+  - replicationcontrollers
+  - resourcequotas
+  - secrets
+  - services
+  - statefulsets
+  - storageclasses
+
+autosharding:
+  enabled: false
+  # Set to true and adjust replicas once object count grows beyond a few
+  # thousand — see README.md#scaling.
+
+prometheus:
+  monitor:
+    enabled: true
+    additionalLabels:
+      release: monitoring-stack

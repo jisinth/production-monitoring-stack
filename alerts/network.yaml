@@ -1,0 +1,24 @@
+groups:
+  - name: network.rules
+    rules:
+      - alert: HighNetworkErrorRate
+        expr: |
+          rate(node_network_receive_errs_total[5m]) + rate(node_network_transmit_errs_total[5m]) > 10
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: "High network error rate on {{ $labels.instance }}/{{ $labels.device }}"
+          description: "Interface {{ $labels.device }} on {{ $labels.instance }} is seeing more than 10 rx/tx errors per second, sustained over 10 minutes."
+          runbook_url: "https://github.com/jisinth/production-monitoring-stack/blob/main/docs/alerts.md"
+
+      - alert: HighDNSLatency
+        expr: |
+          histogram_quantile(0.99, sum by (le) (rate(coredns_dns_request_duration_seconds_bucket[5m]))) > 0.5
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Cluster DNS p99 latency is high"
+          description: "CoreDNS p99 request latency has exceeded 500ms for 10 minutes (current: {{ $value }}s). Check CoreDNS pod resource pressure."
+          runbook_url: "https://github.com/jisinth/production-monitoring-stack/blob/main/docs/alerts.md"

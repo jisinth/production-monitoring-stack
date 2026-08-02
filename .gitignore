@@ -1,0 +1,22 @@
+# Helm
+**/charts/*.tgz
+**/Chart.lock
+
+# Kubeconfigs / secrets
+*.kubeconfig
+kubeconfig*
+.env
+.env.*
+secrets.yaml
+**/secrets/*.yaml
+!**/secrets/*.example.yaml
+
+# OS / editor
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+
+# Local scratch
+*.log
+/tmp/

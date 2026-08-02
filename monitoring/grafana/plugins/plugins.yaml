@@ -1,0 +1,11 @@
+# Optional Grafana plugins tracked for this stack. None are required — every
+# dashboard shipped in this repo uses core panel types (timeseries, stat,
+# table, node graph, logs, traces). Add an entry here and mirror it into
+# monitoring/grafana/values.yaml -> grafana.plugins if a future dashboard
+# needs one.
+#
+# Example:
+# plugins:
+#   - grafana-piechart-panel
+#   - grafana-polystat-panel
+plugins: []

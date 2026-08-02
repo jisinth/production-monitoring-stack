@@ -1,0 +1,34 @@
+# Grafana unified-alerting rule (not a PrometheusRule) — needed because it
+# queries Loki directly, which Prometheus/Alertmanager cannot do.
+apiVersion: 1
+groups:
+  - orgId: 1
+    name: loki-alerts
+    folder: Logging
+    interval: 1m
+    rules:
+      - uid: loki-high-error-log-rate
+        title: HighErrorLogRate
+        condition: C
+        data:
+          - refId: A
+            datasourceUid: loki
+            relativeTimeRange:
+              from: 300
+              to: 0
+            model:
+              expr: 'sum(count_over_time({namespace=~".+"} |= "level=error" [5m])) by (namespace)'
+              queryType: range
+          - refId: C
+            datasourceUid: "__expr__"
+            model:
+              type: threshold
+              expression: A
+              conditions:
+                - evaluator:
+                    type: gt
+                    params: [50]
+        labels:
+          severity: warning
+        annotations:
+          summary: "Namespace {{ $labels.namespace }} is logging more than 50 errors/5m"

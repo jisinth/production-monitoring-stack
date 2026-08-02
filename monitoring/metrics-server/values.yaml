@@ -1,0 +1,19 @@
+# Helm values for metrics-server/metrics-server
+replicas: 1
+
+resources:
+  requests:
+    cpu: 50m
+    memory: 64Mi
+  limits:
+    cpu: 200m
+    memory: 200Mi
+
+args:
+  # Remove once kubelet serving certs are signed by a trusted CA — needed on
+  # kind/k3d/bare-metal clusters with self-signed kubelet certs.
+  - --kubelet-insecure-tls
+  - --kubelet-preferred-address-types=InternalIP,Hostname,InternalDNS,ExternalDNS,ExternalIP
+
+apiService:
+  create: true

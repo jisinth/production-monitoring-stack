@@ -1,0 +1,34 @@
+# Helm values for prometheus-community/prometheus-node-exporter
+# (consumed as the kube-prometheus-stack sub-chart nodeExporter.*, or
+# standalone).
+fullnameOverride: monitoring-stack-node-exporter
+
+resources:
+  requests:
+    cpu: 50m
+    memory: 50Mi
+  limits:
+    cpu: 200m
+    memory: 100Mi
+
+extraArgs:
+  - --collector.filesystem.mount-points-exclude=^/(dev|proc|sys|var/lib/docker/.+|var/lib/kubelet/.+)($|/)
+  - --collector.netclass.ignored-devices=^(veth.*|docker.*|cni.*)$
+
+# Explicitly disable collectors that don't apply to typical cloud VM nodes.
+disableCollectors:
+  - wifi
+  - infiniband
+
+tolerations:
+  - effect: NoSchedule
+    operator: Exists
+
+service:
+  port: 9100
+
+prometheus:
+  monitor:
+    enabled: true
+    additionalLabels:
+      release: monitoring-stack

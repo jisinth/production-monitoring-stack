@@ -1,0 +1,28 @@
+# Helm values for the Alertmanager sub-chart (kube-prometheus-stack).
+alertmanager:
+  enabled: true
+
+  alertmanagerSpec:
+    replicas: 3
+
+    resources:
+      requests:
+        cpu: 100m
+        memory: 128Mi
+      limits:
+        cpu: 250m
+        memory: 256Mi
+
+    storage:
+      volumeClaimTemplate:
+        spec:
+          storageClassName: standard
+          accessModes: ["ReadWriteOnce"]
+          resources:
+            requests:
+              storage: 5Gi
+
+    # Load the routing config from a Secret rather than values.yaml so
+    # webhook URLs/SMTP credentials are never committed to this repo.
+    useExistingSecret: false
+    configSecret: alertmanager-monitoring-stack-kube-prom-alertmanager

@@ -1,0 +1,24 @@
+# Extra prometheusSpec overrides layered on top of values.yaml.
+# Kept separate so `helm template` can be run against just values.yaml in CI
+# without requiring the full override set.
+prometheusSpec:
+  additionalScrapeConfigs: []
+  # Example: scrape a target that can't be described via ServiceMonitor
+  # (e.g. a bare-metal exporter with no matching Service):
+  # - job_name: 'external-exporter'
+  #   static_configs:
+  #     - targets: ['10.0.0.5:9100']
+
+  podMetadata:
+    labels:
+      app.kubernetes.io/part-of: production-monitoring-stack
+
+  securityContext:
+    runAsNonRoot: true
+    runAsUser: 65534
+    fsGroup: 65534
+
+  # Requires alerts to resolve to a runbook — see docs/alerts.md.
+  ruleSelector:
+    matchLabels:
+      release: monitoring-stack

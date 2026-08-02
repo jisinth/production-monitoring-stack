@@ -1,0 +1,32 @@
+# Example prometheusSpec.remoteWrite override for a workload cluster shipping
+# to a central Prometheus/Thanos/Mimir instance. Merge into
+# monitoring/prometheus/values.yaml -> prometheus.prometheusSpec.remoteWrite
+# on each workload cluster; keep local retention short since the central
+# instance is now the durable copy.
+prometheus:
+  prometheusSpec:
+    retention: 2h
+
+    remoteWrite:
+      - url: https://central-prometheus.example.com/api/v1/write
+        basicAuth:
+          username:
+            name: central-prometheus-remote-write
+            key: username
+          password:
+            name: central-prometheus-remote-write
+            key: password
+        writeRelabelConfigs:
+          # Keep payload small: only ship what dashboards/alerts on the
+          # central cluster actually query.
+          - sourceLabels: [__name__]
+            regex: "up|node_.*|kube_.*|http_requests_total|http_request_duration_seconds.*"
+            action: keep
+        queueConfig:
+          capacity: 10000
+          maxShards: 30
+          minShards: 1
+          maxSamplesPerSend: 2000
+
+    externalLabels:
+      cluster: workload-a

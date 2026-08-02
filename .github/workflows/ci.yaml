@@ -1,0 +1,146 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  helm-lint:
+    name: Helm Lint
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: azure/setup-helm@v4
+        with:
+          version: v3.15.0
+
+      - name: Add chart repos
+        run: |
+          helm repo add prometheus-community https://prometheus-community.github.io/helm-charts
+          helm repo add grafana https://grafana.github.io/helm-charts
+          helm repo add open-telemetry https://open-telemetry.github.io/opentelemetry-helm-charts
+          helm repo update
+
+      - name: Build chart dependencies
+        run: helm dependency build helm/monitoring-stack
+
+      - name: helm lint
+        run: helm lint helm/monitoring-stack
+
+      - name: helm template (render check)
+        run: helm template monitoring-stack helm/monitoring-stack > /tmp/rendered.yaml
+
+  yaml-validate:
+    name: YAML Lint
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: yamllint
+        uses: ibiqlik/action-yamllint@v3
+        with:
+          config_data: |
+            extends: default
+            rules:
+              line-length: disable
+              document-start: disable
+              truthy:
+                allowed-values: ["true", "false", "on"]
+          strict: false
+
+  kubeconform:
+    name: Kubeconform
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: azure/setup-helm@v4
+        with:
+          version: v3.15.0
+
+      - name: Add chart repos
+        run: |
+          helm repo add prometheus-community https://prometheus-community.github.io/helm-charts
+          helm repo add grafana https://grafana.github.io/helm-charts
+          helm repo add open-telemetry https://open-telemetry.github.io/opentelemetry-helm-charts
+          helm repo update
+
+      - name: Build chart dependencies
+        run: helm dependency build helm/monitoring-stack
+
+      - name: Render chart
+        run: helm template monitoring-stack helm/monitoring-stack > /tmp/rendered.yaml
+
+      - name: Install kubeconform
+        run: |
+          curl -sSL https://github.com/yannh/kubeconform/releases/latest/download/kubeconform-linux-amd64.tar.gz \
+            | tar -xz -C /usr/local/bin kubeconform
+
+      - name: Validate rendered manifests
+        run: |
+          kubeconform -strict -ignore-missing-schemas \
+            -schema-location default \
+            -schema-location 'https://raw.githubusercontent.com/prometheus-operator/prometheus-operator/main/example/prometheus-operator-crd/{{.ResourceKind}}_{{.ResourceAPIVersion}}.json' \
+            /tmp/rendered.yaml
+
+      - name: Validate hand-written ServiceMonitors/PrometheusRules
+        run: |
+          kubeconform -strict -ignore-missing-schemas \
+            -schema-location default \
+            -schema-location 'https://raw.githubusercontent.com/prometheus-operator/prometheus-operator/main/example/prometheus-operator-crd/{{.ResourceKind}}_{{.ResourceAPIVersion}}.json' \
+            monitoring/prometheus/servicemonitors/*.yaml \
+            monitoring/prometheus/prometheusrules/*.yaml
+
+  security-scan:
+    name: Trivy Config Scan
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Trivy config scan
+        uses: aquasecurity/trivy-action@0.24.0
+        with:
+          scan-type: config
+          scan-ref: .
+          severity: HIGH,CRITICAL
+          exit-code: "1"
+
+  dashboard-lint:
+    name: Dashboard JSON Lint
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Validate dashboard JSON
+        run: |
+          for f in dashboards/*.json monitoring/grafana/dashboards/*.yaml; do
+            echo "checking $f"
+          done
+          python3 - <<'EOF'
+          import json, pathlib, sys, yaml
+
+          failures = []
+          for f in pathlib.Path("dashboards").glob("*.json"):
+              try:
+                  d = json.loads(f.read_text())
+                  assert d.get("panels"), "no panels"
+              except Exception as e:
+                  failures.append(f"{f}: {e}")
+
+          for f in pathlib.Path("monitoring/grafana/dashboards").glob("*.yaml"):
+              try:
+                  cm = yaml.safe_load(f.read_text())
+                  assert cm["kind"] == "ConfigMap"
+                  key = next(iter(cm["data"]))
+                  json.loads(cm["data"][key])
+              except Exception as e:
+                  failures.append(f"{f}: {e}")
+
+          if failures:
+              print("\n".join(failures))
+              sys.exit(1)
+          print("all dashboards valid")
+          EOF

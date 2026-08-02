@@ -1,0 +1,45 @@
+# Helm values for grafana/promtail.
+config:
+  clients:
+    - url: http://loki-gateway.monitoring.svc/loki/api/v1/push
+
+  snippets:
+    pipelineStages:
+      - cri: {}
+      - labeldrop:
+          - filename
+      # Extract a trace_id field (if the app logs one as JSON) so Grafana's
+      # Loki->Tempo derived field (monitoring/grafana/datasources/loki.yaml)
+      # can link straight from a log line to its trace.
+      - json:
+          expressions:
+            trace_id: trace_id
+            level: level
+      - labels:
+          level:
+
+resources:
+  requests:
+    cpu: 50m
+    memory: 64Mi
+  limits:
+    cpu: 200m
+    memory: 256Mi
+
+tolerations:
+  - effect: NoSchedule
+    operator: Exists
+
+serviceMonitor:
+  enabled: true
+  labels:
+    release: monitoring-stack
+
+extraVolumes:
+  - name: positions
+    hostPath:
+      path: /run/promtail
+
+extraVolumeMounts:
+  - name: positions
+    mountPath: /run/promtail

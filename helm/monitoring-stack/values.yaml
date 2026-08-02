@@ -1,0 +1,232 @@
+# Umbrella values for the monitoring-stack chart. Each top-level key maps to
+# a sub-chart alias in Chart.yaml and mirrors the corresponding per-module
+# values.yaml (monitoring/prometheus, monitoring/grafana,
+# monitoring/alertmanager, logging/loki, logging/promtail, tracing/tempo,
+# tracing/opentelemetry) so those files stay the readable, standalone
+# reference and this file stays the one actually applied by `helm install`.
+#
+# Toggle a whole module off by flipping its `enabled` flag, e.g. to skip
+# tracing on a small cluster:
+#   helm upgrade --install monitoring-stack . -f values.yaml \
+#     --set tempo.enabled=false --set opentelemetry-collector.enabled=false
+
+kube-prometheus-stack:
+  enabled: true
+  fullnameOverride: monitoring-stack-kube-prom
+
+  prometheus:
+    prometheusSpec:
+      retention: 15d
+      replicas: 1
+      resources:
+        requests: { cpu: 500m, memory: 1Gi }
+        limits: { cpu: "1", memory: 2Gi }
+      storageSpec:
+        volumeClaimTemplate:
+          spec:
+            storageClassName: standard
+            accessModes: ["ReadWriteOnce"]
+            resources:
+              requests: { storage: 50Gi }
+      serviceMonitorSelectorNilUsesHelmValues: false
+      podMonitorSelectorNilUsesHelmValues: false
+      ruleSelectorNilUsesHelmValues: false
+      externalLabels:
+        cluster: primary
+
+  alertmanager:
+    enabled: true
+    alertmanagerSpec:
+      replicas: 3
+      resources:
+        requests: { cpu: 100m, memory: 128Mi }
+        limits: { cpu: 250m, memory: 256Mi }
+      storage:
+        volumeClaimTemplate:
+          spec:
+            storageClassName: standard
+            accessModes: ["ReadWriteOnce"]
+            resources:
+              requests: { storage: 5Gi }
+      configSecret: alertmanager-monitoring-stack-kube-prom-alertmanager
+
+  grafana:
+    enabled: false # deployed via the standalone `grafana` sub-chart below instead
+
+  nodeExporter:
+    enabled: true
+  kubeStateMetrics:
+    enabled: true
+  kubeApiServer:
+    enabled: true
+  kubeControllerManager:
+    enabled: false
+  kubeScheduler:
+    enabled: false
+  kubeEtcd:
+    enabled: false
+
+  defaultRules:
+    create: true
+
+grafana:
+  enabled: true
+  fullnameOverride: monitoring-stack-grafana
+  adminUser: admin
+  persistence:
+    enabled: true
+    size: 10Gi
+    storageClassName: standard
+  resources:
+    requests: { cpu: 250m, memory: 256Mi }
+    limits: { cpu: 500m, memory: 512Mi }
+  sidecar:
+    datasources:
+      enabled: true
+      label: grafana_datasource
+      labelValue: "1"
+      searchNamespace: monitoring
+    dashboards:
+      enabled: true
+      label: grafana_dashboard
+      labelValue: "1"
+      searchNamespace: monitoring
+  grafana.ini:
+    unified_alerting:
+      enabled: true
+    analytics:
+      reporting_enabled: false
+      check_for_updates: false
+  serviceMonitor:
+    enabled: true
+    labels:
+      release: monitoring-stack
+
+loki:
+  enabled: true
+  deploymentMode: SingleBinary
+  loki:
+    auth_enabled: false
+    commonConfig:
+      replication_factor: 1
+    storage:
+      type: filesystem
+    limits_config:
+      retention_period: 168h
+      ingestion_rate_mb: 10
+      ingestion_burst_size_mb: 20
+    compactor:
+      retention_enabled: true
+      delete_request_store: filesystem
+  singleBinary:
+    replicas: 1
+    resources:
+      requests: { cpu: 250m, memory: 512Mi }
+      limits: { cpu: 500m, memory: 1Gi }
+    persistence:
+      enabled: true
+      size: 20Gi
+      storageClass: standard
+  monitoring:
+    serviceMonitor:
+      enabled: true
+      labels:
+        release: monitoring-stack
+  gateway:
+    enabled: true
+
+promtail:
+  enabled: true
+  config:
+    clients:
+      - url: http://monitoring-stack-loki-gateway.monitoring.svc/loki/api/v1/push
+    snippets:
+      pipelineStages:
+        - cri: {}
+        - labeldrop:
+            - filename
+  resources:
+    requests: { cpu: 50m, memory: 64Mi }
+    limits: { cpu: 200m, memory: 256Mi }
+  serviceMonitor:
+    enabled: true
+    labels:
+      release: monitoring-stack
+
+tempo:
+  enabled: true
+  tempo:
+    reportingEnabled: false
+    retention: 168h
+    storage:
+      trace:
+        backend: local
+    metricsGenerator:
+      enabled: true
+      remoteWriteUrl: http://monitoring-stack-kube-prom-prometheus.monitoring.svc:9090/api/v1/write
+      processor:
+        serviceGraphs:
+          enabled: true
+        spanMetrics:
+          enabled: true
+    search:
+      enabled: true
+  resources:
+    requests: { cpu: 250m, memory: 512Mi }
+    limits: { cpu: 500m, memory: 1Gi }
+  persistence:
+    enabled: true
+    size: 20Gi
+    storageClassName: standard
+  serviceMonitor:
+    enabled: true
+    labels:
+      release: monitoring-stack
+
+opentelemetry-collector:
+  enabled: true
+  mode: deployment
+  replicaCount: 2
+  resources:
+    requests: { cpu: 100m, memory: 256Mi }
+    limits: { cpu: 500m, memory: 512Mi }
+  ports:
+    otlp-grpc:
+      enabled: true
+      containerPort: 4317
+      servicePort: 4317
+    otlp-http:
+      enabled: true
+      containerPort: 4318
+      servicePort: 4318
+  config:
+    receivers:
+      otlp:
+        protocols:
+          grpc:
+            endpoint: 0.0.0.0:4317
+          http:
+            endpoint: 0.0.0.0:4318
+    processors:
+      batch:
+        timeout: 5s
+        send_batch_size: 1024
+      memory_limiter:
+        check_interval: 1s
+        limit_mib: 400
+        spike_limit_mib: 100
+    exporters:
+      otlp/tempo:
+        endpoint: monitoring-stack-tempo.monitoring.svc:4317
+        tls:
+          insecure: true
+    service:
+      pipelines:
+        traces:
+          receivers: [otlp]
+          processors: [memory_limiter, batch]
+          exporters: [otlp/tempo]
+  serviceMonitor:
+    enabled: true
+    extraLabels:
+      release: monitoring-stack
